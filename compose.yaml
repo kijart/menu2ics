@@ -1,0 +1,10 @@
+services:
+  menu2ics:
+    build: .
+    container_name: menu2ics
+    restart: unless-stopped
+    ports:
+      - 8090:8090
+    volumes:
+      - ./menus:/data/menus:ro
+      - ./ics:/data/ics

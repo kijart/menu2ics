@@ -1,0 +1,126 @@
+# menu2ics
+
+Turns monthly school-menu PDFs into calendars (`.ics`), one per menu, and keeps them
+updated when new PDFs arrive. The calendars can be shown with MagicMirror's
+`calendar` module, Home Assistant or any calendar app.
+
+## Layout
+
+```txt
+menus/
+  menu-a/2026-10.pdf     # one folder per menu, one PDF per month: YYYY-MM.pdf
+  menu-a/2026-11.pdf
+  menu-b/2026-10.pdf
+ics/
+  menu-a.ics             # every month of menus/menu-a/
+  menu-b.ics
+```
+
+- The folder name is the calendar name.
+- The file name gives the month; if the PDF says its month (e.g. "OCTUBRE 2026"),
+  it must match.
+- Each school day becomes an all-day event. Its title is the menu items joined with
+  `·` (e.g. `Bacalao ajoarriero · Fruta de temporada`), and its description has
+  one item per line. Days without a menu are left out.
+- Event IDs are stable (`2026-10-02@menu-b.menu2ics`), so a corrected PDF updates the
+  events instead of duplicating them.
+
+## Usage
+
+```sh
+uv sync
+uv run menu2ics            # watch menus/ every hour, write to ics/, serve on port 8090
+uv run menu2ics --once     # convert once and exit (e.g. from cron)
+uv run menu2ics --menus /path/to/menus --out /path/to/ics --interval 300
+```
+
+Drop next month's PDF into its folder and the calendar is rebuilt on the next
+check. A calendar is only rewritten when its folder's PDFs change (by content,
+so copying a file that keeps an old date still counts). If a PDF cannot be read,
+that calendar keeps its previous version and the error is logged once.
+
+Logs use UTC timestamps.
+
+## Serving the calendars over HTTP
+
+While watching, `menu2ics` also serves the calendars, read-only, on port 8090
+(`--once` does not serve). Use `--port` to pick another port:
+
+```sh
+uv run menu2ics --port 9000
+```
+
+| URL                                      |                                                   |
+| ---------------------------------------- | ------------------------------------------------- |
+| `http://<menu2ics-host>:8090/<name>.ics` | the calendar of `menus/<name>/` (`text/calendar`) |
+| `http://<menu2ics-host>:8090/`           | a list of the calendars                           |
+
+Calendars are read on every request, so a rebuilt one is served at once. Anything
+other than a `.ics` file directly in the output folder is a 404. There is no
+authentication: keep the port on your local network.
+
+### MagicMirror
+
+One `calendar` module per menu, showing today and the next two days:
+
+```js
+{
+  module: "calendar",
+  header: "Menú A",
+  position: "top_left",
+  config: {
+    maximumNumberOfDays: 3,
+    calendars: [
+      { name: "A", symbol: "utensils", url: "http://<menu2ics-host>:8090/menu-a.ics" }
+    ]
+  }
+},
+{
+  module: "calendar",
+  header: "Menú B",
+  position: "top_right",
+  config: {
+    maximumNumberOfDays: 3,
+    calendars: [
+      { name: "B", symbol: "utensils", url: "http://<menu2ics-host>:8090/menu-b.ics" }
+    ]
+  }
+}
+```
+
+The URL is fetched by MagicMirror's server, not the browser. If both run in the
+same compose project, use the service name: `http://menu2ics:8090/menu-a.ics`.
+
+## Container
+
+```sh
+docker compose up -d --build # or: podman compose up -d --build
+```
+
+`compose.yaml` mounts `./menus` read-only and `./ics` for the output, and publishes
+port 8090. Add PDFs to `./menus/<name>/` on the host; the container picks them up
+within an hour.
+
+## Which PDFs work
+
+PDFs with selectable text laid out as a Monday–Friday grid:
+
+- weekday headers `Lunes` … `Viernes`;
+- a day number in each cell, either as a big standalone number (`5`) or as
+  `- Día 5 -`;
+- the menu inside the cell. Nutrition lines (`Kcal:…`), dish markers (`.`, `*`,
+  `E-`), allergen icons and the allergen legend are ignored. All-caps text is
+  turned into sentence case.
+
+Items are split where the cell has a vertical gap. When a template puts two
+dishes on consecutive lines with no gap, they end up in the same item.
+
+Scanned PDFs (images) are not supported.
+
+## Development
+
+```sh
+uv run pytest
+```
+
+The tests use the real October 2026 menus in `tests/fixtures/`.
