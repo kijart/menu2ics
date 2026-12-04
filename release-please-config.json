@@ -9,11 +9,6 @@
 			"pull-request-title-pattern": "chore(release): ${version}",
 			"extra-files": [
 				{
-					"type": "toml",
-					"path": "uv.lock",
-					"jsonpath": "$.package[?(@.name=='menu2ics')].version"
-				},
-				{
 					"type": "generic",
 					"path": "compose.yaml"
 				}
