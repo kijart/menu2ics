@@ -62,3 +62,59 @@ def test_anything_else_is_not_found(base_url: str, path: str) -> None:
 
     assert status == 404
     assert b"outside" not in body and b"private" not in body
+
+
+def request(url: str, method: str = "GET", headers: dict[str, str] | None = None):
+    req = urllib.request.Request(url, method=method, headers=headers or {})
+    try:
+        with urllib.request.urlopen(req) as response:
+            return response.status, response.headers, response.read()
+    except urllib.error.HTTPError as error:
+        return error.code, error.headers, error.read()
+
+
+def test_head_gives_the_headers_without_the_body(base_url: str) -> None:
+    status, headers, body = request(f"{base_url}/menu-a.ics", "HEAD")
+
+    assert status == 200
+    assert headers["Content-Type"] == "text/calendar; charset=utf-8"
+    assert headers["Content-Length"] == str(len(b"BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n"))
+    assert body == b""
+
+
+def test_head_of_a_missing_calendar_is_not_found(base_url: str) -> None:
+    status, _, _ = request(f"{base_url}/missing.ics", "HEAD")
+
+    assert status == 404
+
+
+def test_calendar_says_when_it_last_changed(base_url: str) -> None:
+    _, headers, _ = request(f"{base_url}/menu-a.ics")
+
+    assert headers["Last-Modified"].endswith(" GMT")
+
+
+def test_an_unchanged_calendar_is_not_sent_again(base_url: str) -> None:
+    _, headers, _ = request(f"{base_url}/menu-a.ics")
+
+    status, _, body = request(
+        f"{base_url}/menu-a.ics", headers={"If-Modified-Since": headers["Last-Modified"]}
+    )
+
+    assert status == 304
+    assert body == b""
+
+
+def test_a_changed_calendar_is_sent_again(base_url: str) -> None:
+    status, _, body = request(
+        f"{base_url}/menu-a.ics", headers={"If-Modified-Since": "Thu, 01 Jan 2015 00:00:00 GMT"}
+    )
+
+    assert status == 200
+    assert body.startswith(b"BEGIN:VCALENDAR")
+
+
+def test_a_malformed_if_modified_since_is_ignored(base_url: str) -> None:
+    status, _, _ = request(f"{base_url}/menu-a.ics", headers={"If-Modified-Since": "yesterday"})
+
+    assert status == 200

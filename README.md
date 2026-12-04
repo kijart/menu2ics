@@ -60,8 +60,10 @@ uv run menu2ics --port 9000
 | `http://<menu2ics-host>:8090/<name>.ics` | the calendar of `menus/<name>/` (`text/calendar`) |
 | `http://<menu2ics-host>:8090/`           | a list of the calendars                           |
 
-Calendars are read on every request, so a rebuilt one is served at once. Anything
-other than a `.ics` file directly in the output folder is a 404. There is no
+Calendars are read on every request, so a rebuilt one is served at once. They
+carry `Last-Modified`, so a client that sends `If-Modified-Since` gets a `304`
+instead of the same calendar again; `HEAD` works too. Anything other than a
+`.ics` file directly in the output folder is a 404. There is no
 authentication: keep the port on your local network.
 
 ### MagicMirror
