@@ -47,7 +47,8 @@ Remove a folder, or every PDF in it, and its calendar is removed too. Other
 `.ics` files in the output folder are left alone, and nothing is removed while
 the menus folder has no PDFs at all (e.g. a volume that is not mounted yet).
 
-Logs use UTC timestamps.
+Logs use UTC timestamps. `--log-level` sets the level: `DEBUG` also logs every HTTP
+request, `WARNING` keeps only problems (default: `INFO`).
 
 ## Serving the calendars over HTTP
 

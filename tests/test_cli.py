@@ -113,3 +113,47 @@ def test_healthcheck_fails_when_nothing_serves() -> None:
 
     assert result.returncode == 1
     assert "unhealthy" in result.stderr
+
+
+def test_log_level_hides_lower_levels(tmp_path: Path) -> None:
+    menus = Path(__file__).parent / "fixtures"
+    args = ("--menus", str(menus), "--once")
+
+    info = run(*args, "--out", str(tmp_path / "info"))
+    warning = run(*args, "--out", str(tmp_path / "warning"), "--log-level", "warning")
+
+    assert "updated" in info.stderr
+    assert warning.returncode == 0 and "updated" not in warning.stderr
+    assert (tmp_path / "warning" / "menu-a.ics").exists()
+
+
+def test_log_level_debug_logs_http_requests(tmp_path: Path) -> None:
+    port = free_port()
+    (tmp_path / "menus").mkdir()
+    proc = subprocess.Popen(
+        [sys.executable, "-m", "menu2ics", "--menus", str(tmp_path / "menus"),
+         "--out", str(tmp_path / "ics"), "--host", "127.0.0.1", "--port", str(port),
+         "--log-level", "DEBUG"],
+        stderr=subprocess.PIPE, text=True,
+    )
+    try:
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            try:
+                urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=1).close()
+                break
+            except OSError:
+                time.sleep(0.1)
+    finally:
+        proc.terminate()
+        proc.wait()
+
+    assert '"GET / HTTP/1.1" 200' in proc.stderr.read()
+
+
+def test_log_level_rejects_unknown_levels(tmp_path: Path) -> None:
+    (tmp_path / "menus").mkdir()
+    result = run("--menus", str(tmp_path / "menus"), "--once", "--log-level", "loud")
+
+    assert result.returncode == 2
+    assert "invalid choice" in result.stderr

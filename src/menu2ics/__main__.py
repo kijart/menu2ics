@@ -16,6 +16,7 @@ from .sync import sync
 log = logging.getLogger("menu2ics")
 
 DEFAULT_PORT = 8090
+LOG_LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR")
 
 
 def utc_formatter() -> logging.Formatter:
@@ -76,6 +77,8 @@ def main() -> None:
     parser.add_argument("--host", default="0.0.0.0",
                         help="address to serve on (default: 0.0.0.0)")
     parser.add_argument("--once", action="store_true", help="sync once and exit")
+    parser.add_argument("--log-level", type=str.upper, default="INFO", choices=LOG_LEVELS,
+                        help="DEBUG also logs every HTTP request (default: INFO)")
     commands = parser.add_subparsers(dest="command", metavar="{healthcheck}")
     check = commands.add_parser("healthcheck", help="exit 0 if the calendars are being served")
     check.add_argument("--port", type=int, default=DEFAULT_PORT,
@@ -87,7 +90,7 @@ def main() -> None:
 
     handler = logging.StreamHandler()
     handler.setFormatter(utc_formatter())
-    logging.basicConfig(level=logging.INFO, handlers=[handler])
+    logging.basicConfig(level=args.log_level, handlers=[handler])
 
     if not args.menus.is_dir():
         parser.error(f"menus folder not found: {args.menus}")
