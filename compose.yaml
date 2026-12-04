@@ -4,7 +4,7 @@ name: menu2ics
 services:
   menu2ics:
     # To use the published image, uncomment it and remove build.
-    # image: ghcr.io/kijart/menu2ics:0.1.0 # x-release-please-version
+    # image: ghcr.io/kijart/menu2ics:0.2.0 # x-release-please-version
     build: .
     volumes:
       - ./data/menus:/data/menus:ro
