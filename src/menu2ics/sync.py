@@ -13,7 +13,13 @@ from .parser import DayMenu, MenuError, parse_menu
 log = logging.getLogger(__name__)
 
 SOURCE_HASH = "X-MENU2ICS-SOURCE-HASH"
-"""Calendar property holding a hash of the folder's PDFs (names and bytes)."""
+"""Calendar property holding a hash of the folder's PDFs (names and bytes) and of the code."""
+
+CODE_HASH = b"".join(
+    hashlib.sha256(Path(__file__).with_name(module).read_bytes()).digest()
+    for module in ("parser.py", "sync.py")
+)
+"""Changes with the code that turns PDFs into calendars, so a fix rebuilds them all."""
 
 
 def sync(menus_dir: Path, out_dir: Path, failed: dict[str, str] | None = None) -> list[Path]:
@@ -23,14 +29,18 @@ def sync(menus_dir: Path, out_dir: Path, failed: dict[str, str] | None = None) -
     read, that calendar is left as it was and the error is logged. Pass the same
     *failed* dict on every call to log each failure once instead of every time.
 
+    Calendars made by menu2ics whose folder is gone or has no PDFs are removed,
+    unless no folder has PDFs at all (e.g. *menus_dir* is not mounted yet).
+
     Returns the calendars that were written.
     """
     failed = {} if failed is None else failed
     written = []
+    folders = {}
     for folder in sorted(p for p in menus_dir.iterdir() if p.is_dir()):
-        pdfs = sorted(folder.glob("*.pdf"))
-        if not pdfs:
-            continue
+        if pdfs := sorted(folder.glob("*.pdf")):
+            folders[folder] = pdfs
+    for folder, pdfs in folders.items():
         ics = out_dir / f"{folder.name}.ics"
         source_hash = _hash(pdfs)
         if failed.get(folder.name) == source_hash or _built_from(ics) == source_hash:
@@ -48,6 +58,8 @@ def sync(menus_dir: Path, out_dir: Path, failed: dict[str, str] | None = None) -
         _write_atomically(ics, to_ics(folder.name, menus, source_hash))
         log.info("%s updated: %d days from %d PDF(s)", ics.name, len(menus), len(pdfs))
         written.append(ics)
+    if folders:
+        _remove_orphans(out_dir, {f.name for f in folders}, failed)
     return written
 
 
@@ -72,8 +84,17 @@ def to_ics(name: str, menus: list[DayMenu], source_hash: str = "") -> bytes:
     return calendar.to_ical()
 
 
+def _remove_orphans(out_dir: Path, names: set[str], failed: dict[str, str]) -> None:
+    """Remove the calendars menu2ics made for folders not in *names*."""
+    for ics in sorted(out_dir.glob("*.ics")):
+        if ics.stem not in names and _built_from(ics) is not None:
+            ics.unlink()
+            failed.pop(ics.stem, None)
+            log.info("%s removed: menus/%s has no PDFs", ics.name, ics.stem)
+
+
 def _hash(pdfs: list[Path]) -> str:
-    digest = hashlib.sha256()
+    digest = hashlib.sha256(CODE_HASH)
     for pdf in pdfs:
         digest.update(pdf.name.encode() + b"\0" + pdf.read_bytes() + b"\0")
     return digest.hexdigest()
@@ -82,9 +103,10 @@ def _hash(pdfs: list[Path]) -> str:
 def _built_from(ics: Path) -> str | None:
     """The source hash recorded in an existing calendar, if any."""
     try:
-        return str(Calendar.from_ical(ics.read_bytes()).get(SOURCE_HASH)) or None
+        source_hash = Calendar.from_ical(ics.read_bytes()).get(SOURCE_HASH)
     except (OSError, ValueError):
         return None
+    return str(source_hash) if source_hash else None
 
 
 def _write_atomically(ics: Path, data: bytes) -> None:

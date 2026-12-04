@@ -36,8 +36,13 @@ uv run menu2ics --menus /path/to/menus --out /path/to/ics --interval 300
 
 Drop next month's PDF into its folder and the calendar is rebuilt on the next
 check. A calendar is only rewritten when its folder's PDFs change (by content,
-so copying a file that keeps an old date still counts). If a PDF cannot be read,
+so copying a file that keeps an old date still counts) or when menu2ics itself
+changes, so a parser fix reaches existing calendars. If a PDF cannot be read,
 that calendar keeps its previous version and the error is logged once.
+
+Remove a folder, or every PDF in it, and its calendar is removed too. Other
+`.ics` files in the output folder are left alone, and nothing is removed while
+the menus folder has no PDFs at all (e.g. a volume that is not mounted yet).
 
 Logs use UTC timestamps.
 

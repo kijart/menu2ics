@@ -111,3 +111,55 @@ def test_a_broken_pdf_is_reported_once(tmp_path: Path, caplog) -> None:
     sync(menus, out, failed)
 
     assert sum("menu-a.ics not updated" in r.message for r in caplog.records) == 1
+
+
+def test_a_new_version_of_the_code_rebuilds_every_calendar(tmp_path: Path, monkeypatch) -> None:
+    menus, out = menus_dir(tmp_path), tmp_path / "ics"
+    sync(menus, out)
+
+    monkeypatch.setattr("menu2ics.sync.CODE_HASH", b"a parser fix")
+
+    assert sorted(p.name for p in sync(menus, out)) == ["menu-a.ics", "menu-b.ics"]
+
+
+def test_a_removed_folder_removes_its_calendar(tmp_path: Path) -> None:
+    menus, out = menus_dir(tmp_path), tmp_path / "ics"
+    sync(menus, out)
+
+    shutil.rmtree(menus / "menu-b")
+    sync(menus, out)
+
+    assert sorted(p.name for p in out.iterdir()) == ["menu-a.ics"]
+
+
+def test_a_folder_emptied_of_pdfs_removes_its_calendar(tmp_path: Path) -> None:
+    menus, out = menus_dir(tmp_path), tmp_path / "ics"
+    sync(menus, out)
+
+    for pdf in (menus / "menu-b").glob("*.pdf"):
+        pdf.unlink()
+    sync(menus, out)
+
+    assert not (out / "menu-b.ics").exists()
+
+
+def test_calendars_not_made_by_menu2ics_are_kept(tmp_path: Path) -> None:
+    menus, out = menus_dir(tmp_path), tmp_path / "ics"
+    out.mkdir()
+    other = out / "holidays.ics"
+    other.write_bytes(b"BEGIN:VCALENDAR\r\nVERSION:2.0\r\nEND:VCALENDAR\r\n")
+
+    sync(menus, out)
+
+    assert other.exists()
+
+
+def test_an_empty_menus_folder_removes_nothing(tmp_path: Path) -> None:
+    menus, out = menus_dir(tmp_path), tmp_path / "ics"
+    sync(menus, out)
+
+    shutil.rmtree(menus)
+    menus.mkdir()  # e.g. a volume that is not mounted yet
+    sync(menus, out)
+
+    assert sorted(p.name for p in out.iterdir()) == ["menu-a.ics", "menu-b.ics"]
