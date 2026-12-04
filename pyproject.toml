@@ -1,6 +1,6 @@
 [project]
 name = "menu2ics"
-version = "0.1.0"
+version = "0.2.0"
 description = "Watch folders of monthly menu PDFs and turn each into an iCalendar (.ics) file."
 readme = "README.md"
 license = "MIT"
