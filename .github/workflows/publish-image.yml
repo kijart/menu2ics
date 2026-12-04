@@ -11,6 +11,7 @@ on:
       - pyproject.toml
       - uv.lock
       - README.md
+      - LICENSE
       - src/**
       - .github/workflows/publish-image.yml
 

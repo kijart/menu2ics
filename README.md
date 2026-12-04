@@ -146,3 +146,7 @@ uv run pytest
 ```
 
 The tests use real menus in `tests/fixtures/`.
+
+## License
+
+[MIT](LICENSE)
