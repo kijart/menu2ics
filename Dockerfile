@@ -17,8 +17,6 @@ COPY src ./src
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --locked --no-dev --no-editable
 
 FROM gcr.io/distroless/python3-debian13:nonroot@sha256:72de1dda9d4c52c370e2ef2d93c28e3e1a8193c92058b7dfa42bace38a83d114
-LABEL org.opencontainers.image.source="https://github.com/kijart/menu2ics" \
-      org.opencontainers.image.description="Turns monthly school-menu PDFs into iCalendar files and serves them."
 COPY --from=build /app/.venv /app/.venv
 ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1
 USER 65532:65532
