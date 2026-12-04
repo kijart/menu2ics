@@ -104,12 +104,21 @@ same compose project, use the service name: `http://menu2ics:8090/menu-a.ics`.
 ## Container
 
 ```sh
+cp .env.example .env         # optional: change the port, address or user
 docker compose up -d --build # or: podman compose up -d --build
 ```
 
-`compose.yaml` mounts `./menus` read-only and `./ics` for the output, and publishes
-port 8090. Add PDFs to `./menus/<name>/` on the host; the container picks them up
-within an hour.
+`compose.yaml` mounts `./data/menus` read-only and `./data/ics` for the output, and
+publishes port 8090 on `BIND_ADDRESS` (`0.0.0.0`, the LAN, by default). Add PDFs to
+`./data/menus/<name>/` on the host; the container picks them up within an hour.
+
+The image is distroless (no shell) and runs as a non-root user: compose sets it to
+`PUID:PGID` (`1000:1000` by default), which must be able to write `./data/ics`. The
+container runs read-only, with no capabilities and `no-new-privileges`, and stops at
+once on `docker stop`.
+
+`menu2ics healthcheck` exits 0 while the calendars are being served; the image and
+`compose.yaml` both use it as the health check (Podman ignores the image's own).
 
 ## Which PDFs work
 

@@ -1,0 +1,12 @@
+.git
+.gitignore
+.dockerignore
+.env*
+.venv
+.pytest_cache
+**/__pycache__
+**/.DS_Store
+data
+tests
+Dockerfile
+compose.yaml

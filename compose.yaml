@@ -1,10 +1,25 @@
+---
+name: menu2ics
+
 services:
   menu2ics:
     build: .
-    container_name: menu2ics
-    restart: unless-stopped
-    ports:
-      - 8090:8090
     volumes:
-      - ./menus:/data/menus:ro
-      - ./ics:/data/ics
+      - ./data/menus:/data/menus:ro
+      - ./data/ics:/data/ics
+    ports:
+      - '${BIND_ADDRESS:-0.0.0.0}:${WEB_PORT:-8090}:8090'
+    restart: unless-stopped
+    # Also in the Dockerfile, but Podman's default OCI format drops HEALTHCHECK.
+    healthcheck:
+      test: [CMD, menu2ics, healthcheck]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    user: '${PUID:-1000}:${PGID:-1000}'
+    cap_drop:
+      - ALL
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
