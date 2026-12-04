@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from menu2ics.parser import MenuError, parse_menu
+from menu2ics.parser import MenuError, _column_edges, _day_labels, parse_menu
 
 FIXTURES = Path(__file__).parent / "fixtures"
 MENU_A = FIXTURES / "menu-a" / "2026-10.pdf"
@@ -144,3 +144,34 @@ def test_a_file_that_is_not_a_pdf_is_a_menu_error(tmp_path: Path) -> None:
 
     with pytest.raises(MenuError, match="cannot read the PDF"):
         parse_menu(pdf)
+
+
+def test_a_pdf_with_more_pages_warns_that_only_the_first_is_read(tmp_path: Path, caplog) -> None:
+    import pypdfium2  # a pdfplumber dependency
+
+    pdf = pypdfium2.PdfDocument(MENU_A)
+    pdf.import_pages(pypdfium2.PdfDocument(MENU_A))
+    two_pages = tmp_path / "2026-10.pdf"
+    pdf.save(two_pages)
+
+    assert len(parse_menu(two_pages)) == len(parse_menu(MENU_A))
+    assert "2 pages; only the first is read" in caplog.text
+
+
+def word(text: str, x0: float, top: float = 100, size: float = 8) -> dict:
+    return {"text": text, "x0": x0, "x1": x0 + 5 * len(text), "top": top,
+            "bottom": top + size, "size": size}
+
+
+@pytest.mark.parametrize("dia", ["Día", "DÍA", "Dia", "DIA", "día"])
+def test_day_labels_ignore_case_and_accents(dia: str) -> None:
+    words = [word("-", 10), word(dia, 15), word("5", 40), word("-", 50)]
+
+    assert [(n, top) for n, top, _ in _day_labels(words)] == [(5, 100)]
+
+
+def test_weekday_headers_ignore_case_and_accents() -> None:
+    names = ["LUNES", "Martes", "MIERCOLES", "jueves", "VIERNES"]
+    words = [word(name, 100 * i) for i, name in enumerate(names)]
+
+    assert len(_column_edges(words, 500)) == 6

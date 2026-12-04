@@ -10,7 +10,9 @@ Columns come from each date's weekday, rows from the day labels' vertical
 position, so the same code reads different templates.
 """
 
+import logging
 import re
+import unicodedata
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -18,7 +20,9 @@ from typing import Any
 
 import pdfplumber
 
-WEEKDAYS = ("lunes", "martes", "miércoles", "jueves", "viernes")
+log = logging.getLogger(__name__)
+
+WEEKDAYS = ("lunes", "martes", "miercoles", "jueves", "viernes")  # as _fold() leaves them
 MONTHS = (
     "enero", "febrero", "marzo", "abril", "mayo", "junio", "julio",
     "agosto", "septiembre", "octubre", "noviembre", "diciembre",
@@ -54,6 +58,8 @@ def parse_menu(pdf_path: Path) -> list[DayMenu]:
     except Exception as exc:  # pdfminer raises several types for damaged files
         raise MenuError(f"{pdf_path}: cannot read the PDF ({exc})") from exc
     with pdf:
+        if len(pdf.pages) > 1:
+            log.warning("%s has %d pages; only the first is read", pdf_path, len(pdf.pages))
         page = pdf.pages[0].filter(_upright)
         words = page.extract_words(extra_attrs=["size"])
         _check_month_in_pdf(words, year, month, pdf_path)
@@ -125,7 +131,7 @@ def _check_month_in_pdf(words: list[dict], year: int, month: int, pdf_path: Path
 def _column_edges(words: list[dict], width: float) -> list[float]:
     centers = {}
     for w in words:
-        name = w["text"].lower()
+        name = _fold(w["text"])
         if name in WEEKDAYS and name not in centers:
             centers[name] = (w["x0"] + w["x1"]) / 2
     missing = [d for d in WEEKDAYS if d not in centers]
@@ -136,7 +142,7 @@ def _column_edges(words: list[dict], width: float) -> list[float]:
 
 
 def _header_boxes(words: list[dict]) -> list[tuple[float, float, float, float]]:
-    return [_box(w) for w in words if w["text"].lower() in WEEKDAYS]
+    return [_box(w) for w in words if _fold(w["text"]) in WEEKDAYS]
 
 
 def _day_labels(words: list[dict]) -> list[tuple[int, float, tuple | None]]:
@@ -147,12 +153,18 @@ def _day_labels(words: list[dict]) -> list[tuple[int, float, tuple | None]]:
             continue
         if w["size"] > BIG_FONT:
             labels.append((int(w["text"]), w["top"], None))  # skipped by font size
-        elif i and words[i - 1]["text"] == "Día":
+        elif i and _fold(words[i - 1]["text"]) == "dia":
             group = words[max(i - 2, 0) : i + 2]  # "-", "Día", "5", "-"
             box = (min(g["x0"] for g in group), min(g["top"] for g in group),
                    max(g["x1"] for g in group), max(g["bottom"] for g in group))
             labels.append((int(w["text"]), w["top"], box))
     return labels
+
+
+def _fold(text: str) -> str:
+    """'MIÉRCOLES' -> 'miercoles': lower case without accents."""
+    decomposed = unicodedata.normalize("NFD", text.lower())
+    return "".join(c for c in decomposed if not unicodedata.combining(c))
 
 
 def _row_tops(tops: list[float]) -> list[float]:
