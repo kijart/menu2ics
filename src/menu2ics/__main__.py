@@ -64,25 +64,45 @@ def main() -> None:
         description="Turn folders of monthly menu PDFs (<menus>/<name>/YYYY-MM.pdf) "
         "into calendars (<out>/<name>.ics), and keep them updated."
     )
-    parser.add_argument("--menus", type=Path, default=Path("data/menus"),
-                        help="folder with one sub-folder of PDFs per menu (default: data/menus)")
-    parser.add_argument("--out", type=Path, default=Path("data/ics"),
-                        help="where the .ics files are written (default: data/ics)")
-    parser.add_argument("--interval", type=float, default=3600,
-                        help="seconds between checks (default: 3600)")
-    parser.add_argument("--port", type=int,
-                        help="serve the calendars over HTTP on this port, "
-                        f"e.g. http://HOST:PORT/<name>.ics (default: {DEFAULT_PORT}; "
-                        "not with --once)")
-    parser.add_argument("--host", default="0.0.0.0",
-                        help="address to serve on (default: 0.0.0.0)")
+    parser.add_argument(
+        "--menus",
+        type=Path,
+        default=Path("data/menus"),
+        help="folder with one sub-folder of PDFs per menu (default: data/menus)",
+    )
+    parser.add_argument(
+        "--out",
+        type=Path,
+        default=Path("data/ics"),
+        help="where the .ics files are written (default: data/ics)",
+    )
+    parser.add_argument(
+        "--interval", type=float, default=3600, help="seconds between checks (default: 3600)"
+    )
+    parser.add_argument(
+        "--port",
+        type=int,
+        help="serve the calendars over HTTP on this port, "
+        f"e.g. http://HOST:PORT/<name>.ics (default: {DEFAULT_PORT}; "
+        "not with --once)",
+    )
+    parser.add_argument("--host", default="0.0.0.0", help="address to serve on (default: 0.0.0.0)")
     parser.add_argument("--once", action="store_true", help="sync once and exit")
-    parser.add_argument("--log-level", type=str.upper, default="INFO", choices=LOG_LEVELS,
-                        help="DEBUG also logs every HTTP request (default: INFO)")
+    parser.add_argument(
+        "--log-level",
+        type=str.upper,
+        default="INFO",
+        choices=LOG_LEVELS,
+        help="DEBUG also logs every HTTP request (default: INFO)",
+    )
     commands = parser.add_subparsers(dest="command", metavar="{healthcheck}")
     check = commands.add_parser("healthcheck", help="exit 0 if the calendars are being served")
-    check.add_argument("--port", type=int, default=DEFAULT_PORT,
-                       help=f"port to check on 127.0.0.1 (default: {DEFAULT_PORT})")
+    check.add_argument(
+        "--port",
+        type=int,
+        default=DEFAULT_PORT,
+        help=f"port to check on 127.0.0.1 (default: {DEFAULT_PORT})",
+    )
     args = parser.parse_args()
 
     if args.command == "healthcheck":

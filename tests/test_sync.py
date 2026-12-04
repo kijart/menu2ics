@@ -20,8 +20,7 @@ def menus_dir(tmp_path: Path) -> Path:
 def events(ics: Path) -> dict[str, str]:
     calendar = Calendar.from_ical(ics.read_bytes())
     return {
-        event["DTSTART"].dt.isoformat(): str(event["SUMMARY"])
-        for event in calendar.walk("VEVENT")
+        event["DTSTART"].dt.isoformat(): str(event["SUMMARY"]) for event in calendar.walk("VEVENT")
     }
 
 

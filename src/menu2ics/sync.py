@@ -73,7 +73,8 @@ def to_ics(name: str, menus: list[DayMenu], source_hash: str = "") -> bytes:
     stamp = datetime.now(UTC)
     for menu in sorted(menus, key=lambda m: m.day):
         event = Event()
-        event.add("uid", f"{menu.day.isoformat()}@{name}.menu2ics")  # stable: updates, not duplicates
+        # A stable UID, so a corrected PDF updates the event instead of duplicating it.
+        event.add("uid", f"{menu.day.isoformat()}@{name}.menu2ics")
         event.add("dtstamp", stamp)
         event.add("dtstart", menu.day)  # a date, so an all-day event
         event.add("dtend", menu.day + timedelta(days=1))
@@ -84,7 +85,9 @@ def to_ics(name: str, menus: list[DayMenu], source_hash: str = "") -> bytes:
     return calendar.to_ical()
 
 
-def _remove_orphans(menus_dir: Path, out_dir: Path, names: set[str], failed: dict[str, str]) -> None:
+def _remove_orphans(
+    menus_dir: Path, out_dir: Path, names: set[str], failed: dict[str, str]
+) -> None:
     """Remove the calendars menu2ics made for folders not in *names*."""
     for ics in sorted(out_dir.glob("*.ics")):
         if ics.stem not in names and _built_from(ics) is not None:

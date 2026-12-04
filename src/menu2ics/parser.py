@@ -10,6 +10,7 @@ Columns come from each date's weekday, rows from the day labels' vertical
 position, so the same code reads different templates.
 """
 
+import itertools
 import logging
 import re
 import unicodedata
@@ -24,20 +25,57 @@ log = logging.getLogger(__name__)
 
 WEEKDAYS = ("lunes", "martes", "miercoles", "jueves", "viernes")  # as _fold() leaves them
 MONTHS = (
-    "enero", "febrero", "marzo", "abril", "mayo", "junio", "julio",
-    "agosto", "septiembre", "octubre", "noviembre", "diciembre",
+    "enero",
+    "febrero",
+    "marzo",
+    "abril",
+    "mayo",
+    "junio",
+    "julio",
+    "agosto",
+    "septiembre",
+    "octubre",
+    "noviembre",
+    "diciembre",
 )
 BIG_FONT = 14  # day numbers drawn as big standalone digits
 SAME_LINE = 3  # points between char tops still on the same line
 LEGEND = ("alérgenos", "gluten")  # first word of the allergen legend at the bottom
 ALLERGENS = {  # a line with several of these is the allergen legend, not a menu
-    "alltramuces", "altramuces", "apio", "cacahuetes", "crustáceo", "crustáceos", "frutos",
-    "gluten", "huevo", "huevos", "leche", "moluscos", "mostaza", "pescado", "sésamo", "soja",
+    "alltramuces",
+    "altramuces",
+    "apio",
+    "cacahuetes",
+    "crustáceo",
+    "crustáceos",
+    "frutos",
+    "gluten",
+    "huevo",
+    "huevos",
+    "leche",
+    "moluscos",
+    "mostaza",
+    "pescado",
+    "sésamo",
+    "soja",
     "sulfitos",
 }
 DISH_MARKER = re.compile(r"^(E-|[.*])\s*")  # some templates start each dish with one
 CONNECTORS = {  # a line ending in one of these continues on the next line
-    "a", "al", "c/", "con", "de", "del", "e", "el", "en", "la", "las", "los", "o", "y",
+    "a",
+    "al",
+    "c/",
+    "con",
+    "de",
+    "del",
+    "e",
+    "el",
+    "en",
+    "la",
+    "las",
+    "los",
+    "o",
+    "y",
 }
 
 
@@ -89,7 +127,7 @@ def _grid_bottom(words: list[dict], rows: list[float], page_height: float) -> fl
     legend = min(_legend_tops(words), default=page_height)
     if len(rows) < 2:
         return legend
-    heights = sorted(b - a for a, b in zip(rows, rows[1:]))
+    heights = sorted(b - a for a, b in itertools.pairwise(rows))
     return min(legend, rows[-1] + heights[len(heights) // 2])
 
 
@@ -138,7 +176,7 @@ def _column_edges(words: list[dict], width: float) -> list[float]:
     if missing:
         raise MenuError(f"weekday headers not found: {', '.join(missing)}")
     xs = [centers[d] for d in WEEKDAYS]
-    return [0.0, *((a + b) / 2 for a, b in zip(xs, xs[1:])), width]
+    return [0.0, *((a + b) / 2 for a, b in itertools.pairwise(xs)), width]
 
 
 def _header_boxes(words: list[dict]) -> list[tuple[float, float, float, float]]:
@@ -155,8 +193,12 @@ def _day_labels(words: list[dict]) -> list[tuple[int, float, tuple | None]]:
             labels.append((int(w["text"]), w["top"], None))  # skipped by font size
         elif i and _fold(words[i - 1]["text"]) == "dia":
             group = words[max(i - 2, 0) : i + 2]  # "-", "Día", "5", "-"
-            box = (min(g["x0"] for g in group), min(g["top"] for g in group),
-                   max(g["x1"] for g in group), max(g["bottom"] for g in group))
+            box = (
+                min(g["x0"] for g in group),
+                min(g["top"] for g in group),
+                max(g["x1"] for g in group),
+                max(g["bottom"] for g in group),
+            )
             labels.append((int(w["text"]), w["top"], box))
     return labels
 
@@ -199,8 +241,12 @@ def _within(c: dict, box: tuple[float, float, float, float]) -> bool:
     """Whether char *c* lies wholly in *box*: a label's own chars do, while a dish
     word that runs into a label ("napolitana- Día 17 -") keeps its last letter."""
     eps = 0.01
-    return (box[0] - eps <= c["x0"] and c["x1"] <= box[2] + eps
-            and box[1] - eps <= c["top"] and c["bottom"] <= box[3] + eps)
+    return (
+        box[0] - eps <= c["x0"]
+        and c["x1"] <= box[2] + eps
+        and box[1] - eps <= c["top"]
+        and c["bottom"] <= box[3] + eps
+    )
 
 
 def _cell_items(chars: list[dict], cell: tuple, skip: list[tuple]) -> list[str]:
@@ -229,7 +275,7 @@ def _cell_items(chars: list[dict], cell: tuple, skip: list[tuple]) -> list[str]:
         raw = re.sub(r"\s+", " ", "".join(c["text"] for c in line)).strip()
         if text := _clean_line(raw):  # blank lines (allergen icons) do not count
             texts.append((raw, text, line[0]))
-    gap_before = [False] + [_gap(a[2], b[2]) for a, b in zip(texts, texts[1:])]
+    gap_before = [False] + [_gap(a[2], b[2]) for a, b in itertools.pairwise(texts)]
     block_ends = [*gap_before[1:], True]  # the line is the last before a gap
 
     paragraphs: list[list[str]] = []

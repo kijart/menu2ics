@@ -59,10 +59,10 @@ While watching, `menu2ics` also serves the calendars, read-only, on port 8090
 uv run menu2ics --port 9000
 ```
 
-| URL                                      |                                                   |
-| ---------------------------------------- | ------------------------------------------------- |
+| URL                                      |                                                     |
+| ---------------------------------------- | --------------------------------------------------- |
 | `http://<menu2ics-host>:8090/<name>.ics` | the calendar of `<menus>/<name>/` (`text/calendar`) |
-| `http://<menu2ics-host>:8090/`           | a list of the calendars                           |
+| `http://<menu2ics-host>:8090/`           | a list of the calendars                             |
 
 Calendars are read on every request, so a rebuilt one is served at once. They
 carry `Last-Modified`, so a client that sends `If-Modified-Since` gets a `304`
@@ -144,6 +144,7 @@ Scanned PDFs (images) are not supported.
 
 ```sh
 uv run pytest
+uv run ruff check && uv run ruff format --check
 ```
 
 The tests use real menus in `tests/fixtures/`.

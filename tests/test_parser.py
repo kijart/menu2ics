@@ -41,7 +41,9 @@ def test_menu_a_all_caps_dishes_end_where_a_line_does_not_end_in_a_connector() -
     assert menu[date(2026, 10, 5)] == ["Pavo con arroz y verduras", "Fruta de temporada"]
     assert menu[date(2026, 10, 6)] == ["Pisto", "Merluza a la plancha", "Yogur"]
     assert menu[date(2026, 10, 8)] == [
-        "Judías verdes salteadas", "Croquetas caseras de pollo", "Yogur"
+        "Judías verdes salteadas",
+        "Croquetas caseras de pollo",
+        "Yogur",
     ]
 
 
@@ -49,7 +51,9 @@ def test_menu_a_mixed_case_dishes_start_with_a_capital() -> None:
     menu = {d.day: d.items for d in parse_menu(MENU_A_DEC)}
 
     assert menu[date(2026, 12, 1)] == [
-        "Crema de guisantes y zanahoria", "Tortilla de patatas", "Fruta de temporada"
+        "Crema de guisantes y zanahoria",
+        "Tortilla de patatas",
+        "Fruta de temporada",
     ]
     assert menu[date(2026, 12, 3)] == [
         "Arroz pilaff con zanahoria",
@@ -63,7 +67,9 @@ def test_text_at_the_bottom_of_a_cell_stays_in_its_row() -> None:
 
     assert menu[date(2026, 12, 16)][-1] == "Fruta de temporada"
     assert menu[date(2026, 12, 23)] == [
-        "Lentejas guisadas con arroz y verduras", "Ensalada de pepino y tomate", "Fruta de temporada"
+        "Lentejas guisadas con arroz y verduras",
+        "Ensalada de pepino y tomate",
+        "Fruta de temporada",
     ]
 
 
@@ -71,7 +77,9 @@ def test_menu_b_skips_days_without_menu() -> None:
     menu = parse_menu(MENU_B)
 
     assert sorted(d.day for d in menu) == [
-        date(2026, 10, d) for d in SCHOOL_DAYS if d != 12  # day 12 is empty
+        date(2026, 10, d)
+        for d in SCHOOL_DAYS
+        if d != 12  # day 12 is empty
     ]
 
 
@@ -126,7 +134,7 @@ def test_month_comes_from_the_file_name(tmp_path: Path) -> None:
     pdf = tmp_path / "menu.pdf"
     shutil.copy(MENU_A, pdf)
 
-    with pytest.raises(MenuError, match="file name must be YYYY-MM.pdf"):
+    with pytest.raises(MenuError, match=r"file name must be YYYY-MM\.pdf"):
         parse_menu(pdf)
 
 
@@ -159,8 +167,14 @@ def test_a_pdf_with_more_pages_warns_that_only_the_first_is_read(tmp_path: Path,
 
 
 def word(text: str, x0: float, top: float = 100, size: float = 8) -> dict:
-    return {"text": text, "x0": x0, "x1": x0 + 5 * len(text), "top": top,
-            "bottom": top + size, "size": size}
+    return {
+        "text": text,
+        "x0": x0,
+        "x1": x0 + 5 * len(text),
+        "top": top,
+        "bottom": top + size,
+        "size": size,
+    }
 
 
 @pytest.mark.parametrize("dia", ["Día", "DÍA", "Dia", "DIA", "día"])

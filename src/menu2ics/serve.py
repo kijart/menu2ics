@@ -46,8 +46,12 @@ def make_server(out_dir: Path, host: str, port: int) -> ThreadingHTTPServer:
                 self.send_header("Last-Modified", last_modified)
                 self.end_headers()
                 return
-            self._send(calendar.read_bytes(), "text/calendar; charset=utf-8", with_body,
-                       {"Last-Modified": last_modified})
+            self._send(
+                calendar.read_bytes(),
+                "text/calendar; charset=utf-8",
+                with_body,
+                {"Last-Modified": last_modified},
+            )
 
         def _not_modified_since(self, modified: int) -> bool:
             header = self.headers.get("If-Modified-Since")
@@ -66,8 +70,13 @@ def make_server(out_dir: Path, host: str, port: int) -> ThreadingHTTPServer:
             items = "".join(f'<li><a href="{escape(n)}">{escape(n)}</a></li>' for n in names)
             return f"<!doctype html><title>menu2ics</title><ul>{items}</ul>".encode()
 
-        def _send(self, body: bytes, content_type: str, with_body: bool,
-                  headers: dict[str, str] | None = None) -> None:
+        def _send(
+            self,
+            body: bytes,
+            content_type: str,
+            with_body: bool,
+            headers: dict[str, str] | None = None,
+        ) -> None:
             self.send_response(HTTPStatus.OK)
             self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(body)))

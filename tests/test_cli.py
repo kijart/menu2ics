@@ -23,9 +23,19 @@ def run(*args: str) -> subprocess.CompletedProcess[str]:
 def test_serves_on_port_8090_by_default(tmp_path: Path) -> None:
     (tmp_path / "menus").mkdir()
     proc = subprocess.Popen(
-        [sys.executable, "-m", "menu2ics", "--menus", str(tmp_path / "menus"),
-         "--out", str(tmp_path / "ics"), "--host", "127.0.0.1"],
-        stderr=subprocess.PIPE, text=True,
+        [
+            sys.executable,
+            "-m",
+            "menu2ics",
+            "--menus",
+            str(tmp_path / "menus"),
+            "--out",
+            str(tmp_path / "ics"),
+            "--host",
+            "127.0.0.1",
+        ],
+        stderr=subprocess.PIPE,
+        text=True,
     )
     try:
         deadline = time.monotonic() + 10
@@ -66,9 +76,21 @@ def free_port() -> int:
 def start_server(tmp_path: Path, port: int) -> subprocess.Popen[str]:
     (tmp_path / "menus").mkdir(exist_ok=True)
     proc = subprocess.Popen(
-        [sys.executable, "-m", "menu2ics", "--menus", str(tmp_path / "menus"),
-         "--out", str(tmp_path / "ics"), "--host", "127.0.0.1", "--port", str(port)],
-        stderr=subprocess.PIPE, text=True,
+        [
+            sys.executable,
+            "-m",
+            "menu2ics",
+            "--menus",
+            str(tmp_path / "menus"),
+            "--out",
+            str(tmp_path / "ics"),
+            "--host",
+            "127.0.0.1",
+            "--port",
+            str(port),
+        ],
+        stderr=subprocess.PIPE,
+        text=True,
     )
     deadline = time.monotonic() + 10
     while time.monotonic() < deadline:
@@ -131,10 +153,23 @@ def test_log_level_debug_logs_http_requests(tmp_path: Path) -> None:
     port = free_port()
     (tmp_path / "menus").mkdir()
     proc = subprocess.Popen(
-        [sys.executable, "-m", "menu2ics", "--menus", str(tmp_path / "menus"),
-         "--out", str(tmp_path / "ics"), "--host", "127.0.0.1", "--port", str(port),
-         "--log-level", "DEBUG"],
-        stderr=subprocess.PIPE, text=True,
+        [
+            sys.executable,
+            "-m",
+            "menu2ics",
+            "--menus",
+            str(tmp_path / "menus"),
+            "--out",
+            str(tmp_path / "ics"),
+            "--host",
+            "127.0.0.1",
+            "--port",
+            str(port),
+            "--log-level",
+            "DEBUG",
+        ],
+        stderr=subprocess.PIPE,
+        text=True,
     )
     try:
         deadline = time.monotonic() + 10
