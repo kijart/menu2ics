@@ -147,7 +147,8 @@ uv run pytest
 uv run ruff check && uv run ruff format --check
 ```
 
-The tests use real menus in `tests/fixtures/`.
+The tests use real menus in `tests/fixtures/`. CI runs both on every push and pull
+request, plus hadolint and DCLint.
 
 ## License
 
