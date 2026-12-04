@@ -112,8 +112,11 @@ PDFs with selectable text laid out as a Monday–Friday grid:
   `E-`), allergen icons and the allergen legend are ignored. All-caps text is
   turned into sentence case.
 
-Items are split where the cell has a vertical gap. When a template puts two
-dishes on consecutive lines with no gap, they end up in the same item.
+Items are split where the cell has a vertical gap, a dish marker, or a line
+that starts with a capital letter. A line still continues the previous dish when
+one of them ends or starts with a connector (`de`, `y`, `con`, `c/`…) or it
+starts in lower case. In all-caps text a single word left on the last line
+(`MERLUZA EN SALSA` / `VERDE`) also continues the dish.
 
 Scanned PDFs (images) are not supported.
 
@@ -123,4 +126,4 @@ Scanned PDFs (images) are not supported.
 uv run pytest
 ```
 
-The tests use the real October 2026 menus in `tests/fixtures/`.
+The tests use real menus in `tests/fixtures/`.

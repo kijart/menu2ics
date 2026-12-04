@@ -26,6 +26,15 @@ MONTHS = (
 BIG_FONT = 14  # day numbers drawn as big standalone digits
 SAME_LINE = 3  # points between char tops still on the same line
 LEGEND = ("alérgenos", "gluten")  # first word of the allergen legend at the bottom
+ALLERGENS = {  # a line with several of these is the allergen legend, not a menu
+    "alltramuces", "altramuces", "apio", "cacahuetes", "crustáceo", "crustáceos", "frutos",
+    "gluten", "huevo", "huevos", "leche", "moluscos", "mostaza", "pescado", "sésamo", "soja",
+    "sulfitos",
+}
+DISH_MARKER = re.compile(r"^(E-|[.*])\s*")  # some templates start each dish with one
+CONNECTORS = {  # a line ending in one of these continues on the next line
+    "a", "al", "c/", "con", "de", "del", "e", "el", "en", "la", "las", "los", "o", "y",
+}
 
 
 class MenuError(ValueError):
@@ -71,13 +80,20 @@ def parse_menu(pdf_path: Path) -> list[DayMenu]:
 
 def _grid_bottom(words: list[dict], rows: list[float], page_height: float) -> float:
     """Bottom of the last row: as tall as the others, and above the allergen legend."""
-    legend = min(
-        (w["top"] for w in words if w["text"].lower().startswith(LEGEND)), default=page_height
-    )
+    legend = min(_legend_tops(words), default=page_height)
     if len(rows) < 2:
         return legend
     heights = sorted(b - a for a, b in zip(rows, rows[1:]))
     return min(legend, rows[-1] + heights[len(heights) // 2])
+
+
+def _legend_tops(words: list[dict]) -> list[float]:
+    tops = [w["top"] for w in words if w["text"].lower().startswith(LEGEND)]
+    allergens = [w for w in words if w["text"].lower() in ALLERGENS]
+    for w in allergens:
+        if sum(abs(a["top"] - w["top"]) <= 2 * SAME_LINE for a in allergens) >= 3:
+            tops.append(w["top"])
+    return tops
 
 
 def _upright(obj: dict[str, Any]) -> bool:
@@ -167,14 +183,24 @@ def _inside(x: float, y: float, box: tuple[float, float, float, float]) -> bool:
     return box[0] <= x <= box[2] and box[1] <= y <= box[3]
 
 
+def _within(c: dict, box: tuple[float, float, float, float]) -> bool:
+    """Whether char *c* lies wholly in *box*: a label's own chars do, while a dish
+    word that runs into a label ("napolitana- Día 17 -") keeps its last letter."""
+    eps = 0.01
+    return (box[0] - eps <= c["x0"] and c["x1"] <= box[2] + eps
+            and box[1] - eps <= c["top"] and c["bottom"] <= box[3] + eps)
+
+
 def _cell_items(chars: list[dict], cell: tuple, skip: list[tuple]) -> list[str]:
     """Text in *cell*, as paragraphs separated by vertical gaps."""
     picked = []
     for c in chars:
         if not c.get("upright", True) or (c["size"] > BIG_FONT and c["text"].isdigit()):
             continue
-        x, y = (c["x0"] + c["x1"]) / 2, (c["top"] + c["bottom"]) / 2
-        if _inside(x, y, cell) and not any(_inside(x, y, box) for box in skip):
+        x = (c["x0"] + c["x1"]) / 2
+        # A line's top decides its row: text at the very bottom of a cell can reach
+        # below the next row's day labels.
+        if _inside(x, c["top"], cell) and not any(_within(c, box) for box in skip):
             picked.append(c)
 
     lines: list[list[dict]] = []  # chars keep the PDF's order within a line
@@ -186,25 +212,49 @@ def _cell_items(chars: list[dict], cell: tuple, skip: list[tuple]) -> list[str]:
             line.append(c)
     lines.sort(key=lambda ln: ln[0]["top"])
 
-    paragraphs: list[list[str]] = []
-    previous = None
+    texts: list[tuple[str, str, dict]] = []  # (raw text, clean text, first char)
     for line in lines:
-        text = _clean_line("".join(c["text"] for c in line))
-        if not text:
-            continue
-        height = line[0]["bottom"] - line[0]["top"]
-        if previous is None or line[0]["top"] - previous["bottom"] > height * 0.8:
+        raw = re.sub(r"\s+", " ", "".join(c["text"] for c in line)).strip()
+        if text := _clean_line(raw):  # blank lines (allergen icons) do not count
+            texts.append((raw, text, line[0]))
+    gap_before = [False] + [_gap(a[2], b[2]) for a, b in zip(texts, texts[1:])]
+    block_ends = [*gap_before[1:], True]  # the line is the last before a gap
+
+    paragraphs: list[list[str]] = []
+    for i, (raw, text, _) in enumerate(texts):
+        if not paragraphs or _starts_item(raw, text, texts[i - 1][1], gap_before[i], block_ends[i]):
             paragraphs.append([])
         paragraphs[-1].append(text)
-        previous = line[0]
     return [_sentence_case(" ".join(p)) for p in paragraphs]
+
+
+def _gap(above: dict, below: dict) -> bool:
+    """Whether there is a vertical gap between two lines, given their first chars."""
+    return below["top"] - above["bottom"] > (below["bottom"] - below["top"]) * 0.8
+
+
+def _starts_item(raw: str, text: str, before: str, gap: bool, block_end: bool) -> bool:
+    """Whether the line *text* starts a new item after the line *before*."""
+    if DISH_MARKER.match(raw):
+        return True
+    if _is_connector(before.split()[-1]) or _is_connector(text.split()[0]) or text[0].islower():
+        return False  # a wrapped dish: "... salsa de" / "tomate", or "lentejas" / "y arroz"
+    if gap:
+        return True
+    if text.isupper() and block_end and " " not in text:
+        return False  # all caps give no hint: a last word left alone ("merluza en salsa" / "verde")
+    return text[0].isupper()  # "crema de guisantes y zanahoria" / "Tortilla de patatas"
+
+
+def _is_connector(word: str) -> bool:
+    return word.lower() in CONNECTORS
 
 
 def _clean_line(text: str) -> str:
     text = re.sub(r"\s+", " ", text).strip()
     if re.match(r"Kcal:", text):  # nutrition facts
         return ""
-    return re.sub(r"^(E-|[.*])\s*", "", text)  # dish markers
+    return DISH_MARKER.sub("", text)
 
 
 def _sentence_case(text: str) -> str:

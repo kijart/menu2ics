@@ -32,8 +32,8 @@ def test_one_calendar_per_folder(tmp_path: Path) -> None:
 
     assert sorted(p.name for p in written) == ["menu-a.ics", "menu-b.ics"]
     menu_a = events(out / "menu-a.ics")
-    assert len(menu_a) == 22
-    assert menu_a["2026-10-01"] == "Menestra de verduras pollo con tomate · Yogur"
+    assert len([day for day in menu_a if day.startswith("2026-10")]) == 22
+    assert menu_a["2026-10-01"] == "Menestra de verduras · Pollo con tomate · Yogur"
 
 
 def test_events_are_all_day_with_stable_uids(tmp_path: Path) -> None:
