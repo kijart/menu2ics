@@ -7,14 +7,17 @@ updated when new PDFs arrive. The calendars can be shown with MagicMirror's
 ## Layout
 
 ```txt
-menus/
-  menu-a/2026-10.pdf     # one folder per menu, one PDF per month: YYYY-MM.pdf
-  menu-a/2026-11.pdf
-  menu-b/2026-10.pdf
-ics/
-  menu-a.ics             # every month of menus/menu-a/
-  menu-b.ics
+data/
+  menus/
+    menu-a/2026-10.pdf   # one folder per menu, one PDF per month: YYYY-MM.pdf
+    menu-a/2026-11.pdf
+    menu-b/2026-10.pdf
+  ics/
+    menu-a.ics           # every month of data/menus/menu-a/
+    menu-b.ics
 ```
+
+`data/` is local state: git ignores everything in it except the two empty folders.
 
 - The folder name is the calendar name.
 - The file name gives the month; if the PDF says its month (e.g. "OCTUBRE 2026"),
@@ -29,7 +32,7 @@ ics/
 
 ```sh
 uv sync
-uv run menu2ics            # watch menus/ every hour, write to ics/, serve on port 8090
+uv run menu2ics            # watch data/menus/ every hour, write to data/ics/, serve on port 8090
 uv run menu2ics --once     # convert once and exit (e.g. from cron)
 uv run menu2ics --menus /path/to/menus --out /path/to/ics --interval 300
 ```
@@ -57,7 +60,7 @@ uv run menu2ics --port 9000
 
 | URL                                      |                                                   |
 | ---------------------------------------- | ------------------------------------------------- |
-| `http://<menu2ics-host>:8090/<name>.ics` | the calendar of `menus/<name>/` (`text/calendar`) |
+| `http://<menu2ics-host>:8090/<name>.ics` | the calendar of `<menus>/<name>/` (`text/calendar`) |
 | `http://<menu2ics-host>:8090/`           | a list of the calendars                           |
 
 Calendars are read on every request, so a rebuilt one is served at once. They

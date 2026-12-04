@@ -59,7 +59,7 @@ def sync(menus_dir: Path, out_dir: Path, failed: dict[str, str] | None = None) -
         log.info("%s updated: %d days from %d PDF(s)", ics.name, len(menus), len(pdfs))
         written.append(ics)
     if folders:
-        _remove_orphans(out_dir, {f.name for f in folders}, failed)
+        _remove_orphans(menus_dir, out_dir, {f.name for f in folders}, failed)
     return written
 
 
@@ -84,13 +84,13 @@ def to_ics(name: str, menus: list[DayMenu], source_hash: str = "") -> bytes:
     return calendar.to_ical()
 
 
-def _remove_orphans(out_dir: Path, names: set[str], failed: dict[str, str]) -> None:
+def _remove_orphans(menus_dir: Path, out_dir: Path, names: set[str], failed: dict[str, str]) -> None:
     """Remove the calendars menu2ics made for folders not in *names*."""
     for ics in sorted(out_dir.glob("*.ics")):
         if ics.stem not in names and _built_from(ics) is not None:
             ics.unlink()
             failed.pop(ics.stem, None)
-            log.info("%s removed: menus/%s has no PDFs", ics.name, ics.stem)
+            log.info("%s removed: %s has no PDFs", ics.name, menus_dir / ics.stem)
 
 
 def _hash(pdfs: list[Path]) -> str:

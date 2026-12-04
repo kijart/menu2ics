@@ -1,5 +1,7 @@
 """Command-line defaults."""
 
+import signal
+import socket
 import subprocess
 import sys
 import time
@@ -53,3 +55,61 @@ def test_once_still_rejects_port(tmp_path: Path) -> None:
     result = run("--menus", str(tmp_path / "menus"), "--once", "--port", "8090")
     assert result.returncode == 2
     assert "--port cannot be used with --once" in result.stderr
+
+
+def free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def start_server(tmp_path: Path, port: int) -> subprocess.Popen[str]:
+    (tmp_path / "menus").mkdir(exist_ok=True)
+    proc = subprocess.Popen(
+        [sys.executable, "-m", "menu2ics", "--menus", str(tmp_path / "menus"),
+         "--out", str(tmp_path / "ics"), "--host", "127.0.0.1", "--port", str(port)],
+        stderr=subprocess.PIPE, text=True,
+    )
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        try:
+            urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=1).close()
+            return proc
+        except OSError:
+            time.sleep(0.1)
+    proc.kill()
+    raise AssertionError(f"nothing served on port {port}")
+
+
+def test_reads_and_writes_under_data_by_default() -> None:
+    help_text = " ".join(run("--help").stdout.split())  # argparse wraps to the terminal
+    assert "(default: data/menus)" in help_text
+    assert "(default: data/ics)" in help_text
+
+
+def test_sigterm_stops_at_once(tmp_path: Path) -> None:
+    proc = start_server(tmp_path, free_port())
+
+    proc.send_signal(signal.SIGTERM)
+
+    assert proc.wait(timeout=3) == 0  # docker stop sends SIGTERM to PID 1
+    assert "stopping" in proc.stderr.read()
+
+
+def test_healthcheck_passes_while_serving(tmp_path: Path) -> None:
+    port = free_port()
+    proc = start_server(tmp_path, port)
+    try:
+        result = run("healthcheck", "--port", str(port))
+    finally:
+        proc.terminate()
+        proc.wait()
+
+    assert result.returncode == 0
+
+
+def test_healthcheck_fails_when_nothing_serves() -> None:
+    result = run("healthcheck", "--port", str(free_port()))
+
+    assert result.returncode == 1
+    assert "unhealthy" in result.stderr
